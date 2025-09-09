@@ -1,0 +1,46 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Draw — Bingo</title></head>
+<body style="font-family:Arial,sans-serif;padding:12px;">
+  <h2>Number Draw (Admin)</h2>
+  <p>Click to call numbers. Use Reset Round to start over.</p>
+  <div id="numbers" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+  <div style="margin-top:12px;">
+    <button onclick="drawRandom()">Draw Random Number</button>
+    <button onclick="resetRound()">Reset Round</button>
+  </div>
+  <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+  <script>
+    const BACKEND = "REPLACE_WITH_RENDER_URL";
+    const socket = io(BACKEND);
+    const numbersDiv = document.getElementById('numbers');
+    const pool = Array.from({length:75}, (_,i)=>i+1);
+    function renderPool(){
+      numbersDiv.innerHTML = '';
+      pool.forEach(n => {
+        const b = document.createElement('button');
+        b.textContent = n; b.style.padding='8px'; b.onclick = ()=>callNumber(n);
+        numbersDiv.appendChild(b);
+      });
+    }
+    function callNumber(n){
+      socket.emit('numberDraw', { number: n });
+      fetch(BACKEND + '/api/draw',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ number:n })}).catch(()=>{});
+    }
+    function drawRandom(){
+      if(pool.length===0) { alert('No numbers left'); return; }
+      const idx = Math.floor(Math.random()*pool.length);
+      const n = pool.splice(idx,1)[0];
+      callNumber(n); renderPool();
+    }
+    function resetRound(){
+      // reset pool
+      for(let i=1;i<=75;i++){ if(!pool.includes(i)) pool.push(i); }
+      pool.sort((a,b)=>a-b); renderPool();
+      socket.emit('numberDraw',{ reset:true });
+      fetch(BACKEND + '/api/draw',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ reset:true })}).catch(()=>{});
+    }
+    renderPool();
+  </script>
+</body>
+</html>

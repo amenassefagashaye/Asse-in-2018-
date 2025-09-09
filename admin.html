@@ -1,0 +1,46 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin — Bingo Control</title></head>
+<body style="font-family:Arial, sans-serif;padding:12px;">
+  <h2>Admin — Create Registration</h2>
+  <form id="createForm" onsubmit="event.preventDefault(); createReg();">
+    <label>Name (player)</label><input id="a_name"><br>
+    <label>Phone</label><input id="a_phone"><br>
+    <label>Payment</label><input id="a_payment" value="100"><br>
+    <label>Board</label><input id="a_board" value="1"><br>
+    <button>Create Registration</button>
+  </form>
+
+  <h3>Quick Actions</h3>
+  <button onclick="loadStats()">Load Stats</button>
+  <button onclick="openDraw()">Open Draw Page</button>
+
+  <h3>Realtime Log</h3>
+  <div id="log" style="white-space:pre-wrap;background:#f5f5f5;padding:10px;height:40vh;overflow:auto"></div>
+
+  <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+  <script>
+    const BACKEND = "REPLACE_WITH_RENDER_URL";
+    const socket = io(BACKEND);
+    const log = document.getElementById('log');
+    function append(m){ log.textContent = (new Date()).toLocaleString() + " — " + m + "\n" + log.textContent; }
+
+    async function createReg(){
+      const name=document.getElementById('a_name').value, phone=document.getElementById('a_phone').value, payment=document.getElementById('a_payment').value, board=document.getElementById('a_board').value;
+      const res = await fetch(BACKEND + '/api/create', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ name, phone, payment, board }) });
+      const data = await res.json();
+      if(data.ok) append('CREATED: ' + JSON.stringify(data.registration));
+      else append('ERR create: ' + JSON.stringify(data));
+    }
+
+    socket.on('newRegistration', d => append('REG: ' + JSON.stringify(d)));
+    socket.on('bingoWinBroadcast', d => append('WIN: ' + JSON.stringify(d)));
+    socket.on('withdrawRequest', d => append('WITHDRAW: ' + JSON.stringify(d)));
+    socket.on('numberDrawn', d => append('DRAW: ' + JSON.stringify(d)));
+    socket.on('connect', ()=> append('Socket connected: ' + socket.id));
+
+    function loadStats(){ fetch(BACKEND + '/api/stats').then(r=>r.json()).then(j=>append('STATS: ' + JSON.stringify(j))); }
+    function openDraw(){ window.open('draw.html','_blank'); }
+  </script>
+</body>
+</html>
